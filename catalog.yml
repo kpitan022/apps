@@ -11,7 +11,7 @@ site:
 apps:
   - id: "yt-down"
     name: "YtDown"
-    package_id: "com.kpitan.ytdown"
+    package_id: "com.kpitan.yt_down"
     brand: "Kpitan Apps"
     channel: "QA / RC"
     category: "Multimedia"

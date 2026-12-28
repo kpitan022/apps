@@ -120,6 +120,18 @@ jobs:
           ls -lh repo/
           test -s repo/index-v2.json
           test -s repo/index-v1.jar
+          cd ..
+          .portal-venv/bin/python - <<'EOF'
+          import json, yaml
+          catalog = yaml.safe_load(open("catalog.yml", encoding="utf-8"))
+          idx = json.load(open("work/repo/index-v2.json", encoding="utf-8"))
+          indexed = set(idx.get("packages", {}).keys())
+          expected = {a["package_id"] for a in catalog.get("apps", []) if a.get("android")}
+          missing = expected - indexed
+          if missing:
+              raise SystemExit(f"Faltan paquetes en index-v2.json: {sorted(missing)} (indexados: {sorted(indexed)})")
+          print("OK — paquetes indexados en F-Droid:", sorted(indexed))
+          EOF
 
       - name: Build portal site (index.html + apps.json)
         env:
