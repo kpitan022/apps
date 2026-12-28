@@ -31,6 +31,48 @@ OS_META = {
     "macos": {"label": "macOS", "badge": "macOS"},
 }
 
+DEFAULT_FDROID_CLIENTS = [
+    {
+        "name": "F-Droid (APK)",
+        "url": "https://f-droid.org/F-Droid.apk",
+        "repo": None,
+    },
+    {
+        "name": "Droid-ify (APK)",
+        "url": "https://github.com/Droid-ify/client/releases/latest/download/app-release.apk",
+        "repo": "Droid-ify/client",
+    },
+    {
+        "name": "Neo Store (APK)",
+        "url": "https://github.com/NeoApplications/Neo-Store/releases/download/1.3.3/Neo_Store_1.3.3_release.apk",
+        "repo": "NeoApplications/Neo-Store",
+    },
+]
+
+
+def resolve_fdroid_clients(token: str | None = None, skip_fetch: bool = False) -> list[dict[str, str]]:
+    resolved: list[dict[str, str]] = []
+    for item in DEFAULT_FDROID_CLIENTS:
+        url = item["url"]
+        repo = item.get("repo")
+        if repo and not skip_fetch:
+            api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+            try:
+                payload = json.loads(_github_get(api_url, token=token).decode("utf-8"))
+                apk_assets = [
+                    a for a in payload.get("assets", []) if str(a.get("name", "")).endswith(".apk")
+                ]
+                preferred = next(
+                    (a for a in apk_assets if "release" in str(a.get("name", "")).lower()),
+                    apk_assets[0] if apk_assets else None,
+                )
+                if preferred and preferred.get("browser_download_url"):
+                    url = preferred["browser_download_url"]
+            except urllib.error.URLError as exc:
+                print(f"[warn] Could not resolve latest APK for {repo}: {exc}", file=sys.stderr)
+        resolved.append({"name": item["name"], "url": url})
+    return resolved
+
 
 def format_fingerprint_colons(raw: str) -> str:
     clean = "".join(ch for ch in raw.upper() if ch in "0123456789ABCDEF")
@@ -133,6 +175,7 @@ def build_apps_payload(
     fingerprint: str,
     releases: dict[str, Any],
     repo_dir: Path | None = None,
+    clients: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     site = catalog["site"]
     owner = site["owner"]
@@ -245,6 +288,7 @@ def build_apps_payload(
             "deep_link": fdroid_deep_link,
             "fingerprint": fp_colons,
             "fingerprint_compact": fp_compact,
+            "clients": clients if clients is not None else [{"name": c["name"], "url": c["url"]} for c in DEFAULT_FDROID_CLIENTS],
         },
         "apps": apps_out,
     }
@@ -809,10 +853,8 @@ def render_html(payload: dict[str, Any]) -> str:
           <a class="btn btn-ghost" href="repo/index-v2.json" target="_blank" rel="noopener">Ver index-v2.json</a>
         </div>
         <div class="clients-row">
-          <span class="clients-label">¿No tenés cliente F-Droid? Descargá uno:</span>
-          <a class="btn btn-ghost btn-sm" href="https://f-droid.org/F-Droid.apk" target="_blank" rel="noopener">F-Droid (APK)</a>
-          <a class="btn btn-ghost btn-sm" href="https://github.com/Droid-ify/client/releases/latest" target="_blank" rel="noopener">Droid-ify</a>
-          <a class="btn btn-ghost btn-sm" href="https://github.com/NeoApplications/Neo-Store/releases/latest" target="_blank" rel="noopener">Neo Store</a>
+          <span class="clients-label">¿No tenés cliente F-Droid? Descarga directa:</span>
+          {"".join(f'<a class="btn btn-ghost btn-sm" href="{esc(c["url"])}" rel="noopener">{esc(c["name"])}</a>' for c in fdroid.get("clients", []))}
         </div>
       </div>
       {qr_block}
@@ -886,13 +928,15 @@ def main(argv: list[str] | None = None) -> int:
         if app.get("desktop") and app["desktop"].get("release_tag"):
             tags.add(app["desktop"]["release_tag"])
 
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if args.releases_json:
         releases = json.loads(args.releases_json.read_text(encoding="utf-8"))
     elif args.skip_fetch:
         releases = {}
     else:
-        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         releases = fetch_releases_metadata(site["owner"], site["repo"], tags, token=token)
+
+    clients = resolve_fdroid_clients(token=token, skip_fetch=bool(args.skip_fetch or args.releases_json))
 
     args.site_dir.mkdir(parents=True, exist_ok=True)
     repo_dir = args.site_dir / "repo"
@@ -901,6 +945,7 @@ def main(argv: list[str] | None = None) -> int:
         fingerprint=args.fingerprint,
         releases=releases,
         repo_dir=repo_dir if repo_dir.is_dir() else None,
+        clients=clients,
     )
 
     icons_src = args.catalog.parent / "assets" / "icons"
