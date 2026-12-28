@@ -696,6 +696,20 @@ def render_html(payload: dict[str, Any]) -> str:
       font-size: 0.78rem;
       border-radius: 8px;
     }}
+    .clients-row {{
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }}
+    .clients-label {{
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-right: 4px;
+    }}
     .checksums {{
       margin-top: 14px;
       border-top: 1px solid var(--border);
@@ -793,6 +807,12 @@ def render_html(payload: dict[str, Any]) -> str:
         <div class="btn-row">
           <a class="btn btn-primary" href="{esc(fdroid["deep_link"])}">Abrir en F-Droid / Droid-ify</a>
           <a class="btn btn-ghost" href="repo/index-v2.json" target="_blank" rel="noopener">Ver index-v2.json</a>
+        </div>
+        <div class="clients-row">
+          <span class="clients-label">¿No tenés cliente F-Droid? Descargá uno:</span>
+          <a class="btn btn-ghost btn-sm" href="https://f-droid.org/F-Droid.apk" target="_blank" rel="noopener">F-Droid (APK)</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/Droid-ify/client/releases/latest" target="_blank" rel="noopener">Droid-ify</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/NeoApplications/Neo-Store/releases/latest" target="_blank" rel="noopener">Neo Store</a>
         </div>
       </div>
       {qr_block}
