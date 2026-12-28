@@ -66,8 +66,8 @@ apps:
       - "Atlas offline de 195 países"
       - "Duelo local 2J y modo escritura"
     android:
-      release_tag: "geoquiz-world-v0.5.0"
-      version: "0.5.0"
-      asset: "geoquiz-world-v0.5.0-arm64-v8a.apk"
+      release_tag: "geoquiz-world-v0.5.1"
+      version: "0.5.1"
+      asset: "geoquiz-world-v0.5.1-arm64-v8a.apk"
       arch: "arm64-v8a"
     desktop: null
