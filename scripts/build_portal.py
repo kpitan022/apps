@@ -33,25 +33,28 @@ OS_META = {
 
 DEFAULT_FDROID_CLIENTS = [
     {
-        "name": "F-Droid (APK)",
-        "url": "https://f-droid.org/F-Droid.apk",
-        "repo": None,
+        "name": "Neo Store (APK)",
+        "url": "https://github.com/NeoApplications/Neo-Store/releases/download/1.3.3/Neo_Store_1.3.3_release.apk",
+        "repo": "NeoApplications/Neo-Store",
+        "recommended": True,
     },
     {
         "name": "Droid-ify (APK)",
         "url": "https://github.com/Droid-ify/client/releases/latest/download/app-release.apk",
         "repo": "Droid-ify/client",
+        "recommended": False,
     },
     {
-        "name": "Neo Store (APK)",
-        "url": "https://github.com/NeoApplications/Neo-Store/releases/download/1.3.3/Neo_Store_1.3.3_release.apk",
-        "repo": "NeoApplications/Neo-Store",
+        "name": "F-Droid (APK)",
+        "url": "https://f-droid.org/F-Droid.apk",
+        "repo": None,
+        "recommended": False,
     },
 ]
 
 
-def resolve_fdroid_clients(token: str | None = None, skip_fetch: bool = False) -> list[dict[str, str]]:
-    resolved: list[dict[str, str]] = []
+def resolve_fdroid_clients(token: str | None = None, skip_fetch: bool = False) -> list[dict[str, Any]]:
+    resolved: list[dict[str, Any]] = []
     for item in DEFAULT_FDROID_CLIENTS:
         url = item["url"]
         repo = item.get("repo")
@@ -70,7 +73,13 @@ def resolve_fdroid_clients(token: str | None = None, skip_fetch: bool = False) -
                     url = preferred["browser_download_url"]
             except urllib.error.URLError as exc:
                 print(f"[warn] Could not resolve latest APK for {repo}: {exc}", file=sys.stderr)
-        resolved.append({"name": item["name"], "url": url})
+        resolved.append(
+            {
+                "name": item["name"],
+                "url": url,
+                "recommended": bool(item.get("recommended", False)),
+            }
+        )
     return resolved
 
 
@@ -175,7 +184,7 @@ def build_apps_payload(
     fingerprint: str,
     releases: dict[str, Any],
     repo_dir: Path | None = None,
-    clients: list[dict[str, str]] | None = None,
+    clients: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     site = catalog["site"]
     owner = site["owner"]
@@ -288,7 +297,18 @@ def build_apps_payload(
             "deep_link": fdroid_deep_link,
             "fingerprint": fp_colons,
             "fingerprint_compact": fp_compact,
-            "clients": clients if clients is not None else [{"name": c["name"], "url": c["url"]} for c in DEFAULT_FDROID_CLIENTS],
+            "clients": (
+                clients
+                if clients is not None
+                else [
+                    {
+                        "name": c["name"],
+                        "url": c["url"],
+                        "recommended": bool(c.get("recommended", False)),
+                    }
+                    for c in DEFAULT_FDROID_CLIENTS
+                ]
+            ),
         },
         "apps": apps_out,
     }
@@ -754,6 +774,68 @@ def render_html(payload: dict[str, Any]) -> str:
       color: var(--muted);
       margin-right: 4px;
     }}
+    .btn-recommended {{
+      border-color: rgba(245, 158, 11, 0.7);
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--text);
+    }}
+    .btn-recommended:hover {{
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.24);
+    }}
+    .btn-badge {{
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--amber);
+      color: #0F172A;
+      margin-left: 2px;
+    }}
+    .onboarding-box {{
+      margin-top: 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }}
+    .onboarding-title {{
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin: 0 0 8px;
+      color: var(--text);
+    }}
+    .steps-list {{
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 8px;
+    }}
+    .steps-list li {{
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }}
+    .steps-list li strong {{
+      color: var(--text);
+    }}
+    .step-num {{
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--indigo);
+      color: #FFFFFF;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }}
     .checksums {{
       margin-top: 14px;
       border-top: 1px solid var(--border);
@@ -848,13 +930,21 @@ def render_html(payload: dict[str, Any]) -> str:
             <button class="btn btn-ghost btn-sm" type="button" data-copy="fdroid-fp">Copiar</button>
           </div>
         </div>
+        <div class="onboarding-box">
+          <div class="onboarding-title">¿Primera vez? Instalá en 3 pasos</div>
+          <ol class="steps-list">
+            <li><span class="step-num">1</span><span><strong>Instalá una tienda F-Droid (solo la primera vez):</strong> descargá <strong>Neo Store</strong> <em>(probada y recomendada)</em> o <strong>Droid-ify</strong> desde los botones de abajo. Si Android pregunta, habilitá <em>"Instalar apps desconocidas"</em> para tu navegador.</span></li>
+            <li><span class="step-num">2</span><span><strong>Agregá el repositorio Kpitan Apps:</strong> si estás desde el celu tocá <strong>Abrir en Neo Store / Droid-ify / F-Droid</strong>; si estás en la PC abrí la tienda en tu celu y <strong>escaneá el QR</strong>.</span></li>
+            <li><span class="step-num">3</span><span><strong>Instalá y actualizá automáticamente:</strong> buscá <strong>YtDown</strong> o <strong>GeoQuiz World</strong> dentro de la tienda; cada nueva versión te va a aparecer sola para actualizar.</span></li>
+          </ol>
+        </div>
         <div class="btn-row">
-          <a class="btn btn-primary" href="{esc(fdroid["deep_link"])}">Abrir en F-Droid / Droid-ify</a>
+          <a class="btn btn-primary" href="{esc(fdroid["deep_link"])}">Abrir en Neo Store / Droid-ify / F-Droid</a>
           <a class="btn btn-ghost" href="repo/index-v2.json" target="_blank" rel="noopener">Ver index-v2.json</a>
         </div>
         <div class="clients-row">
-          <span class="clients-label">¿No tenés cliente F-Droid? Descarga directa:</span>
-          {"".join(f'<a class="btn btn-ghost btn-sm" href="{esc(c["url"])}" rel="noopener">{esc(c["name"])}</a>' for c in fdroid.get("clients", []))}
+          <span class="clients-label">Paso 1 — Descarga directa del cliente:</span>
+          {"".join(f'<a class="btn btn-ghost btn-sm{" btn-recommended" if c.get("recommended") else ""}" href="{esc(c["url"])}" rel="noopener">{esc(c["name"])}{""" <span class="btn-badge">Recomendada</span>""" if c.get("recommended") else ""}</a>' for c in fdroid.get("clients", []))}
         </div>
       </div>
       {qr_block}

@@ -109,10 +109,14 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert "YtDown-v2.0.0-rc.2-macos.dmg" in html_text
     assert "B9:94:E1:42:" in html_text
     assert len(apps_data["fdroid"]["clients"]) == 3
+    assert apps_data["fdroid"]["clients"][0]["name"] == "Neo Store (APK)"
+    assert apps_data["fdroid"]["clients"][0]["recommended"] is True
     assert all(c["url"].endswith(".apk") for c in apps_data["fdroid"]["clients"])
     assert "https://f-droid.org/F-Droid.apk" in html_text
     assert "app-release.apk" in html_text
     assert "Neo_Store_1.3.3_release.apk" in html_text
+    assert "¿Primera vez? Instalá en 3 pasos" in html_text
+    assert "Recomendada" in html_text
 
 
 def test_qr_svg_is_responsive_with_viewbox():
