@@ -78,9 +78,9 @@ def file_sha256(path: Path) -> str:
 def make_qr_svg(url: str) -> str:
     if segno is None:
         return ""
-    qr = segno.make(url, error="m")
+    qr = segno.make(url, error="l")
     buf = io.BytesIO()
-    qr.save(buf, kind="svg", xmldecl=False, scale=5, border=2, dark="#0F172A", light="#FFFFFF")
+    qr.save(buf, kind="svg", xmldecl=False, omitsize=True, border=4, dark="#000000", light="#FFFFFF")
     return buf.getvalue().decode("utf-8")
 
 
@@ -507,9 +507,9 @@ def render_html(payload: dict[str, Any]) -> str:
     .qr-box {{
       background: #FFFFFF;
       border-radius: 14px;
-      padding: 10px;
-      width: 176px;
-      height: 176px;
+      padding: 8px;
+      width: 220px;
+      height: 220px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -520,6 +520,7 @@ def render_html(payload: dict[str, Any]) -> str:
       width: 100%;
       height: 100%;
       display: block;
+      shape-rendering: crispEdges;
     }}
     .qr-fallback {{
       font-size: 0.8rem;

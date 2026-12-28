@@ -108,3 +108,16 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert "fdroidrepos://kpitan022.github.io/apps/repo?fingerprint=" in html_text
     assert "YtDown-v2.0.0-rc.2-macos.dmg" in html_text
     assert "B9:94:E1:42:" in html_text
+
+
+def test_qr_svg_is_responsive_with_viewbox():
+    svg = build_portal.make_qr_svg(
+        f"https://kpitan022.github.io/apps/repo?fingerprint={SAMPLE_FP.upper()}"
+    )
+    if not svg:
+        return  # segno not installed in bare test env
+    open_tag = svg.split(">", 1)[0]
+    assert "viewBox=" in open_tag
+    assert 'width="' not in open_tag
+    assert 'height="' not in open_tag
+
