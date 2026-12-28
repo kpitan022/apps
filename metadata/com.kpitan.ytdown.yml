@@ -1,0 +1,17 @@
+Categories:
+  - Multimedia
+License: Proprietary
+AuthorName: Kpitan Apps
+WebSite: https://kpitan022.github.io/apps/
+Name: YtDown
+Summary: Descargador de videos y audio de YouTube multiplataforma
+Description: |
+  YtDown permite buscar, elegir calidad y descargar videos o audio de YouTube
+  en Android, Linux, Windows y macOS.
+
+  Características principales:
+  * Búsqueda paginada y pegado directo de URLs (soporta deep links ACTION_VIEW)
+  * Descarga de video y audio con conversión mediante PyAV y metadatos mutagen
+  * Historial y cola persistente sin saltos de scroll
+  * Soporte opcional de cookies para videos con restricciones
+  * Construido con Python y Flet 1.2+

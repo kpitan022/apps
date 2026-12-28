@@ -1,0 +1,17 @@
+Categories:
+  - Games
+License: Proprietary
+AuthorName: Kpitan Games
+WebSite: https://kpitan022.github.io/apps/
+Name: GeoQuiz World
+Summary: Trivia de banderas, capitales y siluetas de 195 países
+Description: |
+  GeoQuiz World es un juego educativo de geografía con 80 niveles progresivos,
+  desafíos diarios y modo duelo local.
+
+  Características principales:
+  * Campaña de 80 niveles: Banderas, 4 Banderas, Capitales, Siluetas y Mixto
+  * Atlas interactivo de 195 países con tarjetas giratorias y buscador tolerante a errores
+  * Repaso inteligente de errores, Contrarreloj 60s, Modo Escritura y Duelo 2J
+  * Funciona offline con banderas y siluetas WebP pre-renderizadas
+  * Canal QA previo a publicación en Google Play Store

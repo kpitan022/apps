@@ -1,0 +1,28 @@
+# Keystores, signing & secrets (NEVER commit)
+*.p12
+*.jks
+*.keystore
+credentials.env
+config.yml
+
+# Build & generated artifacts
+site/
+work/
+repo/
+*.apk
+*.aab
+*.dmg
+*.AppImage
+*.zip
+*.tar.gz
+
+# Python environments & caches
+.venv/
+.portal-venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

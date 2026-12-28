@@ -1,0 +1,147 @@
+name: Publish F-Droid & Portal
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install fdroidserver and Android tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fdroidserver apksigner aapt
+          python3 -m venv .portal-venv
+          .portal-venv/bin/pip install --no-cache-dir pyyaml segno
+
+      - name: Download Android APKs from GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/repo
+          .portal-venv/bin/python - <<'EOF'
+          import subprocess, yaml
+          catalog = yaml.safe_load(open("catalog.yml", encoding="utf-8"))
+          repo = f"{catalog['site']['owner']}/{catalog['site']['repo']}"
+          for app in catalog.get("apps", []):
+              android = app.get("android")
+              if not android:
+                  continue
+              tag = android["release_tag"]
+              asset = android["asset"]
+              print(f"Downloading {tag}/{asset} from {repo}...")
+              subprocess.check_call([
+                  "gh", "release", "download", tag,
+                  "-R", repo,
+                  "-p", asset,
+                  "-D", "work/repo",
+                  "--clobber",
+              ])
+          EOF
+          ls -lh work/repo
+
+      - name: Configure F-Droid signing keystore
+        id: keystore
+        env:
+          FDROID_REPO_KEYSTORE_BASE64: ${{ secrets.FDROID_REPO_KEYSTORE_BASE64 }}
+          FDROID_REPO_KEYSTORE_PASS: ${{ secrets.FDROID_REPO_KEYSTORE_PASS }}
+          FDROID_REPO_KEY_PASS: ${{ secrets.FDROID_REPO_KEY_PASS }}
+          FDROID_REPO_KEY_ALIAS: ${{ secrets.FDROID_REPO_KEY_ALIAS }}
+        run: |
+          if [ -z "$FDROID_REPO_KEYSTORE_BASE64" ] || [ -z "$FDROID_REPO_KEYSTORE_PASS" ] || [ -z "$FDROID_REPO_KEY_ALIAS" ]; then
+            echo "::error::Faltan secrets de firma F-Droid (FDROID_REPO_KEYSTORE_BASE64 / PASS / KEY_ALIAS)."
+            exit 1
+          fi
+          KS_PATH="${{ runner.temp }}/fdroid-repo-keystore.p12"
+          echo "$FDROID_REPO_KEYSTORE_BASE64" | base64 --decode > "$KS_PATH"
+          chmod 600 "$KS_PATH"
+
+          FP=$(keytool -list -v -keystore "$KS_PATH" -storetype PKCS12 \
+            -alias "$FDROID_REPO_KEY_ALIAS" -storepass "$FDROID_REPO_KEYSTORE_PASS" 2>/dev/null \
+            | grep -m1 'SHA256:' | sed 's/.*SHA256:[[:space:]]*//' | tr -d ' ')
+          if [ -z "$FP" ]; then
+            echo "::error::No se pudo extraer el fingerprint SHA-256 del keystore F-Droid."
+            exit 1
+          fi
+          echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
+
+          cp -r metadata work/metadata
+          cp assets/icons/kpitan-apps-icon.png work/kpitan-apps-icon.png
+
+          KS_PATH="$KS_PATH" .portal-venv/bin/python - <<'EOF'
+          import os, yaml
+          catalog = yaml.safe_load(open("catalog.yml", encoding="utf-8"))
+          site = catalog["site"]
+          cfg = {
+              "repo_url": site["fdroid_repo_url"],
+              "repo_name": site.get("fdroid_repo_name", site["title"]),
+              "repo_description": site.get("fdroid_repo_description", site.get("tagline", "")),
+              "repo_icon": "kpitan-apps-icon.png",
+              "archive_older": 0,
+              "keystore": os.environ["KS_PATH"],
+              "repo_keyalias": os.environ["FDROID_REPO_KEY_ALIAS"],
+              "keystorepass": os.environ["FDROID_REPO_KEYSTORE_PASS"],
+              "keypass": os.environ.get("FDROID_REPO_KEY_PASS") or os.environ["FDROID_REPO_KEYSTORE_PASS"],
+          }
+          with open("work/config.yml", "w", encoding="utf-8") as fh:
+              yaml.safe_dump(cfg, fh, sort_keys=False, allow_unicode=True)
+          EOF
+          chmod 600 work/config.yml
+
+      - name: Build signed F-Droid index
+        run: |
+          cd work
+          fdroid update --use-date-from-apk --pretty
+          ls -lh repo/
+          test -s repo/index-v2.json
+          test -s repo/index-v1.jar
+
+      - name: Build portal site (index.html + apps.json)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FDROID_REPO_SHA256: ${{ steps.keystore.outputs.fingerprint }}
+        run: |
+          mkdir -p site
+          mv work/repo site/repo
+          .portal-venv/bin/python scripts/build_portal.py \
+            --catalog catalog.yml \
+            --site-dir site \
+            --fingerprint "$FDROID_REPO_SHA256"
+          du -sh site site/repo
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,161 @@
+name: Sync Private Release
+
+on:
+  repository_dispatch:
+    types: [publish-app-release]
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: "Repo privado origen (ej. kpitan022/yt_down)"
+        required: true
+        type: string
+      source_tag:
+        description: "Tag del release origen (ej. v2.1.0)"
+        required: true
+        type: string
+      target_tag:
+        description: "Tag destino en kpitan022/apps (ej. yt-down-v2.1.0)"
+        required: true
+        type: string
+      app_id:
+        description: "ID en catalog.yml (ej. yt-down o geoquiz-world)"
+        required: true
+        type: string
+      target_channel:
+        description: "Canal a actualizar en catalog.yml"
+        required: true
+        type: choice
+        options:
+          - android
+          - desktop
+      prerelease:
+        description: "Marcar release como pre-release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve inputs
+        id: inputs
+        run: |
+          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            echo "source_repo=${{ github.event.client_payload.source_repo }}" >> "$GITHUB_OUTPUT"
+            echo "source_tag=${{ github.event.client_payload.source_tag }}" >> "$GITHUB_OUTPUT"
+            echo "target_tag=${{ github.event.client_payload.target_tag }}" >> "$GITHUB_OUTPUT"
+            echo "app_id=${{ github.event.client_payload.app_id }}" >> "$GITHUB_OUTPUT"
+            echo "target_channel=${{ github.event.client_payload.target_channel }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=${{ github.event.client_payload.prerelease || 'true' }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "source_repo=${{ inputs.source_repo }}" >> "$GITHUB_OUTPUT"
+            echo "source_tag=${{ inputs.source_tag }}" >> "$GITHUB_OUTPUT"
+            echo "target_tag=${{ inputs.target_tag }}" >> "$GITHUB_OUTPUT"
+            echo "app_id=${{ inputs.app_id }}" >> "$GITHUB_OUTPUT"
+            echo "target_channel=${{ inputs.target_channel }}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=${{ inputs.prerelease }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate private release token
+        env:
+          APPS_RELEASE_READ_TOKEN: ${{ secrets.APPS_RELEASE_READ_TOKEN }}
+        run: |
+          if [ -z "$APPS_RELEASE_READ_TOKEN" ]; then
+            echo "::error::Falta el secret APPS_RELEASE_READ_TOKEN (Fine-grained PAT con Contents: Read). Ver README.md."
+            exit 1
+          fi
+
+      - name: Mirror release assets
+        env:
+          SOURCE_TOKEN: ${{ secrets.APPS_RELEASE_READ_TOKEN }}
+          TARGET_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ steps.inputs.outputs.source_repo }}
+          SOURCE_TAG: ${{ steps.inputs.outputs.source_tag }}
+          TARGET_TAG: ${{ steps.inputs.outputs.target_tag }}
+          PRERELEASE: ${{ steps.inputs.outputs.prerelease }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mirror"
+          GH_TOKEN="$SOURCE_TOKEN" gh release download "$SOURCE_TAG" -R "$SOURCE_REPO" -D "$RUNNER_TEMP/mirror"
+          if [ ! -f "$RUNNER_TEMP/mirror/SHA256SUMS.txt" ]; then
+            (cd "$RUNNER_TEMP/mirror" && sha256sum * > SHA256SUMS.txt)
+          fi
+          FLAGS=()
+          if [ "$PRERELEASE" = "true" ]; then
+            FLAGS+=(--prerelease)
+          fi
+          if GH_TOKEN="$TARGET_TOKEN" gh release view "$TARGET_TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            GH_TOKEN="$TARGET_TOKEN" gh release upload "$TARGET_TAG" -R "${{ github.repository }}" --clobber "$RUNNER_TEMP/mirror"/*
+          else
+            GH_TOKEN="$TARGET_TOKEN" gh release create "$TARGET_TAG" -R "${{ github.repository }}" \
+              "${FLAGS[@]}" \
+              --title "$TARGET_TAG" \
+              --notes "Espejado automáticamente desde ${SOURCE_REPO}@${SOURCE_TAG}." \
+              "$RUNNER_TEMP/mirror"/*
+          fi
+
+      - name: Update catalog.yml
+        env:
+          APP_ID: ${{ steps.inputs.outputs.app_id }}
+          CHANNEL: ${{ steps.inputs.outputs.target_channel }}
+          SOURCE_TAG: ${{ steps.inputs.outputs.source_tag }}
+          TARGET_TAG: ${{ steps.inputs.outputs.target_tag }}
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import os
+          from pathlib import Path
+          import yaml
+
+          catalog_path = Path("catalog.yml")
+          catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
+          app_id = os.environ["APP_ID"]
+          channel = os.environ["CHANNEL"]
+          version = os.environ["SOURCE_TAG"].lstrip("v")
+          target_tag = os.environ["TARGET_TAG"]
+          mirror_dir = Path(os.environ["RUNNER_TEMP"]) / "mirror"
+          files = sorted(p.name for p in mirror_dir.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt")
+
+          matched = False
+          for app in catalog.get("apps", []):
+              if app.get("id") != app_id:
+                  continue
+              matched = True
+              if channel == "android":
+                  apks = [f for f in files if f.endswith(".apk")]
+                  if not apks:
+                      raise SystemExit("No se encontró ningún archivo .apk en el release.")
+                  app["android"]["release_tag"] = target_tag
+                  app["android"]["version"] = version
+                  app["android"]["asset"] = apks[0]
+              elif channel == "desktop" and app.get("desktop"):
+                  app["desktop"]["release_tag"] = target_tag
+                  app["desktop"]["version"] = version
+          if not matched:
+              raise SystemExit(f"app_id '{app_id}' no encontrado en catalog.yml")
+
+          catalog_path.write_text(yaml.safe_dump(catalog, sort_keys=False, allow_unicode=True), encoding="utf-8")
+          EOF
+
+      - name: Commit catalog update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add catalog.yml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(catalog): sync ${{ steps.inputs.outputs.app_id }} (${{ steps.inputs.outputs.target_tag }})"
+            git push origin main
+          fi
+
+  republish:
+    needs: mirror
+    uses: ./.github/workflows/publish-portal.yml
+    secrets: inherit
