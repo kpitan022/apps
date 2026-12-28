@@ -130,7 +130,10 @@ jobs:
           missing = expected - indexed
           if missing:
               raise SystemExit(f"Faltan paquetes en index-v2.json: {sorted(missing)} (indexados: {sorted(indexed)})")
-          print("OK — paquetes indexados en F-Droid:", sorted(indexed))
+          no_icon = [p for p in sorted(expected) if not idx["packages"][p].get("metadata", {}).get("icon")]
+          if no_icon:
+              raise SystemExit(f"Faltan íconos (metadata.icon) en index-v2.json: {no_icon}")
+          print("OK — paquetes indexados con ícono en F-Droid:", sorted(indexed))
           EOF
 
       - name: Build portal site (index.html + apps.json)
@@ -153,6 +156,9 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+      - name: Wait for artifact propagation
+        run: sleep 10
 
       - name: Deploy to GitHub Pages
         id: deployment
