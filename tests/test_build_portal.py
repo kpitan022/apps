@@ -172,6 +172,12 @@ def test_ytdown_linux_installer_script(tmp_path: Path):
         bin_info.mode = 0o755
         tf.addfile(bin_info, io.BytesIO(bin_bytes))
 
+        png_bytes = b"\x89PNG\r\n\x1a\n"
+        png_info = tarfile.TarInfo(name="ytdown.png")
+        png_info.size = len(png_bytes)
+        png_info.mode = 0o644
+        tf.addfile(png_info, io.BytesIO(png_bytes))
+
     home_dir = tmp_path / "home"
     data_home = home_dir / ".local" / "share"
     install_dir = tmp_path / "opt" / "ytdown"
@@ -193,7 +199,14 @@ def test_ytdown_linux_installer_script(tmp_path: Path):
     )
     assert (install_dir / ".version").read_text(encoding="utf-8").strip() == "v2.0.0-test"
     launcher = bin_dir / "ytdown"
+    desktop = data_home / "applications" / "com.kpitan.yt-down.desktop"
+    icon = data_home / "icons" / "hicolor" / "512x512" / "apps" / "com.kpitan.yt-down.png"
     assert launcher.is_file() and os.access(launcher, os.X_OK)
+    assert desktop.is_file()
+    assert icon.is_file()
+    desktop_text = desktop.read_text(encoding="utf-8")
+    assert "StartupWMClass=com.kpitan.yt-down" in desktop_text
+    assert "X-Flet-Generated" not in desktop_text
     assert (
         subprocess.run([str(launcher), "hi"], check=True, capture_output=True, text=True).stdout.strip()
         == "ytdown-ok:hi"
@@ -210,4 +223,6 @@ def test_ytdown_linux_installer_script(tmp_path: Path):
     subprocess.run([str(script), "--uninstall"], check=True, env=env, capture_output=True, text=True)
     assert not install_dir.exists()
     assert not launcher.exists()
+    assert not desktop.exists()
+    assert not icon.exists()
 
