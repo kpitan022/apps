@@ -30,8 +30,8 @@ apps:
     asset: YtDown-v2.0.0-android-arm64-v8a.apk
     arch: arm64-v8a
   desktop:
-    release_tag: yt-down-v2.0.0-qa.8
-    version: 2.0.0-qa.8
+    release_tag: yt-down-v2.0.0-qa.9
+    version: 2.0.0-qa.9
     linux_installer: install/ytdown.sh
     windows_installer: install/ytdown.ps1
     platforms:
@@ -51,14 +51,14 @@ apps:
       label: Windows
       format: Instalador Setup (x64)
       asset: YtDown-v2.0.0-windows-x64-setup.exe
-      release_tag: yt-down-v2.0.0-qa.8
-      version: 2.0.0-qa.8
+      release_tag: yt-down-v2.0.0-qa.9
+      version: 2.0.0-qa.9
     - os: windows
       label: Windows
       format: Portable ZIP (x64)
       asset: YtDown-v2.0.0-windows-x64.zip
-      release_tag: yt-down-v2.0.0-qa.6
-      version: 2.0.0-qa.6
+      release_tag: yt-down-v2.0.0-qa.9
+      version: 2.0.0-qa.9
     - os: macos
       label: macOS
       format: Instalador DMG
