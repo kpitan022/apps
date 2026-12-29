@@ -142,22 +142,32 @@ jobs:
                   desktop_suffixes = (
                       "-linux-x86_64.AppImage",
                       "-linux-x86_64.tar.gz",
+                      "-windows-x64-setup.exe",
                       "-windows-x64.zip",
                       "-macos.dmg",
                       "-macos.zip",
                   )
                   has_desktop = any(f.endswith(desktop_suffixes) for f in files)
                   if has_desktop:
+                      prev_tag = app["desktop"].get("release_tag")
+                      prev_ver = app["desktop"].get("version")
                       app["desktop"]["release_tag"] = target_tag
                       app["desktop"]["version"] = version
                       for plat in app["desktop"].get("platforms") or []:
                           cur_asset = str(plat.get("asset") or "")
+                          matched_file = None
                           for suf in desktop_suffixes:
                               if cur_asset.endswith(suf):
-                                  match = next((f for f in files if f.endswith(suf)), None)
-                                  if match:
-                                      plat["asset"] = match
+                                  matched_file = next((f for f in files if f.endswith(suf)), None)
                                   break
+                          if matched_file:
+                              plat["asset"] = matched_file
+                              plat["release_tag"] = target_tag
+                              plat["version"] = version
+                          elif not plat.get("release_tag") and prev_tag:
+                              plat["release_tag"] = prev_tag
+                              if prev_ver and not plat.get("version"):
+                                  plat["version"] = prev_ver
           if not matched:
               raise SystemExit(f"app_id '{app_id}' no encontrado en catalog.yml")
 

@@ -59,16 +59,16 @@ def test_build_portal_end_to_end(tmp_path: Path):
                 rel["checksums"][asset_name] = "b" * 64
         desktop = app.get("desktop")
         if desktop:
-            tag = desktop["release_tag"]
-            rel = releases.setdefault(
-                tag,
-                {
-                    "html_url": f"https://github.com/kpitan022/apps/releases/tag/{tag}",
-                    "assets": {},
-                    "checksums": {},
-                },
-            )
             for plat in desktop.get("platforms", []):
+                tag = plat.get("release_tag") or desktop["release_tag"]
+                rel = releases.setdefault(
+                    tag,
+                    {
+                        "html_url": f"https://github.com/kpitan022/apps/releases/tag/{tag}",
+                        "assets": {},
+                        "checksums": {},
+                    },
+                )
                 asset_name = plat["asset"]
                 rel["assets"][asset_name] = {
                     "size": 70000000,
@@ -100,6 +100,7 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert rc == 0
     assert (site_dir / ".nojekyll").is_file()
     assert (site_dir / "install" / "ytdown.sh").is_file()
+    assert (site_dir / "install" / "ytdown.ps1").is_file()
     assert (site_dir / "assets" / "icons" / "yt-down.png").is_file()
     assert (site_dir / "assets" / "icons" / "geoquiz-world.png").is_file()
     assert (site_dir / "assets" / "icons" / "kpitan-apps-icon.png").is_file()
@@ -108,14 +109,25 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert apps_data["fdroid"]["deep_link"].startswith("fdroidrepos://kpitan022.github.io/apps/repo?fingerprint=")
     assert len(apps_data["apps"]) == 2
     assert apps_data["apps"][0]["android"]["sha256"] == "b" * 64
-    assert len(apps_data["apps"][0]["desktop"]["platforms"]) == 5
+    platforms = apps_data["apps"][0]["desktop"]["platforms"]
+    assert len(platforms) == 6
+    win_zip = next(p for p in platforms if p["os"] == "windows" and p["asset"].endswith(".zip"))
+    assert win_zip["release_tag"] == "yt-down-v2.0.0-qa.6"
+    assert "/download/yt-down-v2.0.0-qa.6/" in win_zip["url"]
     assert (
         apps_data["apps"][0]["desktop"]["linux_installer"]["command"]
         == "curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash"
     )
+    assert (
+        apps_data["apps"][0]["desktop"]["windows_installer"]["command"]
+        == "irm https://kpitan022.github.io/apps/install/ytdown.ps1 | iex"
+    )
 
     html_text = (site_dir / "index.html").read_text(encoding="utf-8")
     assert "https://kpitan022.github.io/apps/install/ytdown.sh" in html_text
+    assert "https://kpitan022.github.io/apps/install/ytdown.ps1" in html_text
+    assert "irm https://kpitan022.github.io/apps/install/ytdown.ps1 | iex" in html_text
+    assert "YtDown-v2.0.0-windows-x64-setup.exe" in html_text
     assert "YtDown" in html_text
     assert "GeoQuiz World" in html_text
     assert "fdroidrepos://kpitan022.github.io/apps/repo?fingerprint=" in html_text
@@ -225,4 +237,26 @@ def test_ytdown_linux_installer_script(tmp_path: Path):
     assert not launcher.exists()
     assert not desktop.exists()
     assert not icon.exists()
+
+
+def test_ytdown_windows_installer_script():
+    import re
+
+    script = ROOT / "install" / "ytdown.ps1"
+    assert script.is_file()
+    text = script.read_text(encoding="utf-8")
+    for expected in (
+        "https://kpitan022.github.io/apps",
+        "kpitan022/apps",
+        "apps.json",
+        "-windows-x64.zip",
+        "SHA256",
+        "Tls12",
+        "WScript.Shell",
+        r"Uninstall\YtDownPS",
+    ):
+        assert expected in text, f"Missing in ytdown.ps1: {expected}"
+    assert "??" not in text
+    assert not re.search(r"\?\s+[^:\r\n]+\s*:\s*", text)
+    assert text.count("{") == text.count("}")
 

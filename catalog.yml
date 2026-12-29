@@ -33,27 +33,44 @@ apps:
     release_tag: yt-down-v2.0.0-qa.8
     version: 2.0.0-qa.8
     linux_installer: install/ytdown.sh
+    windows_installer: install/ytdown.ps1
     platforms:
     - os: linux
       label: Linux
       format: AppImage (x86_64)
       asset: YtDown-v2.0.0-linux-x86_64.AppImage
+      release_tag: yt-down-v2.0.0-qa.8
+      version: 2.0.0-qa.8
     - os: linux
       label: Linux
       format: Portable tar.gz (x86_64)
       asset: YtDown-v2.0.0-linux-x86_64.tar.gz
+      release_tag: yt-down-v2.0.0-qa.8
+      version: 2.0.0-qa.8
+    - os: windows
+      label: Windows
+      format: Instalador Setup (x64)
+      asset: YtDown-v2.0.0-windows-x64-setup.exe
+      release_tag: yt-down-v2.0.0-qa.8
+      version: 2.0.0-qa.8
     - os: windows
       label: Windows
       format: Portable ZIP (x64)
       asset: YtDown-v2.0.0-windows-x64.zip
+      release_tag: yt-down-v2.0.0-qa.6
+      version: 2.0.0-qa.6
     - os: macos
       label: macOS
       format: Instalador DMG
       asset: YtDown-v2.0.0-macos.dmg
+      release_tag: yt-down-v2.0.0-qa.6
+      version: 2.0.0-qa.6
     - os: macos
       label: macOS
       format: App ZIP
       asset: YtDown-v2.0.0-macos.zip
+      release_tag: yt-down-v2.0.0-qa.6
+      version: 2.0.0-qa.6
 - id: geoquiz-world
   name: GeoQuiz World
   package_id: com.kpitan.geoquiz_world
