@@ -11,8 +11,11 @@ TAG_PREFIX="${YTDOWN_TAG_PREFIX:-yt-down-}"
 INSTALL_DIR="${YTDOWN_INSTALL_DIR:-$HOME/.local/opt/ytdown}"
 BIN_DIR="${YTDOWN_BIN_DIR:-$HOME/.local/bin}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
-DESKTOP_FILE="$DATA_HOME/applications/ytdown.desktop"
-ICON_FILE="$DATA_HOME/icons/hicolor/256x256/apps/ytdown.png"
+APP_DESKTOP_ID="com.kpitan.yt-down"
+DESKTOP_FILE="$DATA_HOME/applications/${APP_DESKTOP_ID}.desktop"
+LEGACY_DESKTOP_FILE="$DATA_HOME/applications/ytdown.desktop"
+ICON_FILE="$DATA_HOME/icons/hicolor/512x512/apps/${APP_DESKTOP_ID}.png"
+LEGACY_ICON_FILE="$DATA_HOME/icons/hicolor/256x256/apps/ytdown.png"
 VERSION_FILE="$INSTALL_DIR/.version"
 
 SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
@@ -98,11 +101,16 @@ refresh_desktop_caches() {
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
   fi
+  if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 >/dev/null 2>&1 || true
+  elif command -v kbuildsycoca5 >/dev/null 2>&1; then
+    kbuildsycoca5 >/dev/null 2>&1 || true
+  fi
 }
 
 if [ "$MODE" = "uninstall" ]; then
   rm -rf "$INSTALL_DIR"
-  rm -f "$BIN_DIR/ytdown" "$DESKTOP_FILE" "$ICON_FILE"
+  rm -f "$BIN_DIR/ytdown" "$DESKTOP_FILE" "$LEGACY_DESKTOP_FILE" "$ICON_FILE" "$LEGACY_ICON_FILE"
   refresh_desktop_caches
   echo "YtDown uninstalled."
   echo "Note: user preferences and history DB in $DATA_HOME were preserved."
@@ -385,7 +393,7 @@ exec "${INSTALL_DIR}/${REL_BIN}" "\$@"
 EOF
 chmod +x "$BIN_DIR/ytdown"
 
-ICON_VALUE="ytdown"
+ICON_VALUE="${APP_DESKTOP_ID}"
 ICON_SRC=""
 if [ -f "$INSTALL_DIR/ytdown.png" ]; then
   ICON_SRC="$INSTALL_DIR/ytdown.png"
@@ -407,6 +415,8 @@ if [ -n "$ICON_SRC" ]; then
   ICON_VALUE="$ICON_FILE"
 fi
 
+rm -f "$LEGACY_DESKTOP_FILE" "$LEGACY_ICON_FILE"
+
 mkdir -p "$(dirname "$DESKTOP_FILE")"
 cat > "$DESKTOP_FILE" << EOF
 [Desktop Entry]
@@ -417,7 +427,7 @@ Exec=${BIN_DIR}/ytdown %u
 Icon=${ICON_VALUE}
 Categories=AudioVideo;Network;
 Terminal=false
-StartupWMClass=ytdown
+StartupWMClass=${APP_DESKTOP_ID}
 EOF
 
 refresh_desktop_caches
