@@ -34,46 +34,53 @@ def test_parse_sha256sums():
 
 
 def test_build_portal_end_to_end(tmp_path: Path):
-    releases = {
-        "yt-down-v2.0.0-qa.5": {
-            "html_url": "https://github.com/kpitan022/apps/releases/tag/yt-down-v2.0.0-qa.5",
-            "assets": {
-                "YtDown-v2.0.0-android-arm64-v8a.apk": {
-                    "size": 87980641,
-                    "download_url": "https://github.com/kpitan022/apps/releases/download/yt-down-v2.0.0-qa.5/YtDown-v2.0.0-android-arm64-v8a.apk",
+    import yaml
+
+    catalog = yaml.safe_load((ROOT / "catalog.yml").read_text(encoding="utf-8"))
+    releases: dict[str, dict] = {}
+    for app in catalog["apps"]:
+        android = app.get("android")
+        if android:
+            tag = android["release_tag"]
+            rel = releases.setdefault(
+                tag,
+                {
+                    "html_url": f"https://github.com/kpitan022/apps/releases/tag/{tag}",
+                    "assets": {},
+                    "checksums": {},
+                },
+            )
+            asset_name = android["asset"]
+            rel["assets"][asset_name] = {
+                "size": 87980641,
+                "download_url": f"https://github.com/kpitan022/apps/releases/download/{tag}/{asset_name}",
+            }
+            if app["id"] == "yt-down":
+                rel["checksums"][asset_name] = "b" * 64
+        desktop = app.get("desktop")
+        if desktop:
+            tag = desktop["release_tag"]
+            rel = releases.setdefault(
+                tag,
+                {
+                    "html_url": f"https://github.com/kpitan022/apps/releases/tag/{tag}",
+                    "assets": {},
+                    "checksums": {},
+                },
+            )
+            for plat in desktop.get("platforms", []):
+                asset_name = plat["asset"]
+                rel["assets"][asset_name] = {
+                    "size": 70000000,
+                    "download_url": f"https://github.com/kpitan022/apps/releases/download/{tag}/{asset_name}",
                 }
-            },
-            "checksums": {"YtDown-v2.0.0-android-arm64-v8a.apk": "b" * 64},
-        },
-        "yt-down-v2.0.0-rc.2": {
-            "html_url": "https://github.com/kpitan022/apps/releases/tag/yt-down-v2.0.0-rc.2",
-            "assets": {
-                "YtDown-v2.0.0-rc.2-linux-x86_64.AppImage": {
-                    "size": 69782008,
-                    "download_url": "https://github.com/kpitan022/apps/releases/download/yt-down-v2.0.0-rc.2/YtDown-v2.0.0-rc.2-linux-x86_64.AppImage",
-                },
-                "YtDown-v2.0.0-rc.2-windows-x64.zip": {
-                    "size": 73421733,
-                    "download_url": "https://github.com/kpitan022/apps/releases/download/yt-down-v2.0.0-rc.2/YtDown-v2.0.0-rc.2-windows-x64.zip",
-                },
-                "YtDown-v2.0.0-rc.2-macos.dmg": {
-                    "size": 108038989,
-                    "download_url": "https://github.com/kpitan022/apps/releases/download/yt-down-v2.0.0-rc.2/YtDown-v2.0.0-rc.2-macos.dmg",
-                },
-            },
-            "checksums": {},
-        },
-        "geoquiz-world-v0.5.0": {
-            "html_url": "https://github.com/kpitan022/apps/releases/tag/geoquiz-world-v0.5.0",
-            "assets": {
-                "geoquiz-world-v0.5.0-arm64-v8a.apk": {
-                    "size": 63764114,
-                    "download_url": "https://github.com/kpitan022/apps/releases/download/geoquiz-world-v0.5.0/geoquiz-world-v0.5.0-arm64-v8a.apk",
-                }
-            },
-            "checksums": {"geoquiz-world-v0.5.0-arm64-v8a.apk": "c" * 64},
-        },
-    }
+
+    yt_dmg_asset = next(
+        p["asset"]
+        for p in catalog["apps"][0]["desktop"]["platforms"]
+        if p["os"] == "macos" and p["asset"].endswith(".dmg")
+    )
+
     rel_file = tmp_path / "releases.json"
     rel_file.write_text(json.dumps(releases), encoding="utf-8")
     site_dir = tmp_path / "site"
@@ -112,7 +119,7 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert "YtDown" in html_text
     assert "GeoQuiz World" in html_text
     assert "fdroidrepos://kpitan022.github.io/apps/repo?fingerprint=" in html_text
-    assert "YtDown-v2.0.0-rc.2-macos.dmg" in html_text
+    assert yt_dmg_asset in html_text
     assert "B9:94:E1:42:" in html_text
     assert len(apps_data["fdroid"]["clients"]) == 3
     assert apps_data["fdroid"]["clients"][0]["name"] == "Neo Store (APK)"
