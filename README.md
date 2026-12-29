@@ -32,6 +32,22 @@ curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash -s -- --che
 curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash -s -- --uninstall
 ```
 
+## Instalar YtDown en Windows (PowerShell o Setup.exe)
+
+- **Instalador clásico (`Setup.exe`)**: descargalo desde el portal https://kpitan022.github.io/apps/ (Inno Setup, sin admin por defecto, con actualización limpia y registro opcional de `ytdown://`).
+- **Por terminal (PowerShell, sin admin)**:
+
+```powershell
+# Instalar o actualizar a la última versión (lee apps.json, valida SHA-256)
+irm https://kpitan022.github.io/apps/install/ytdown.ps1 | iex
+
+# Verificar versión instalada vs última disponible
+$env:YTDOWN_ACTION='check'; irm https://kpitan022.github.io/apps/install/ytdown.ps1 | iex
+
+# Desinstalar (preserva preferencias e historial)
+$env:YTDOWN_ACTION='uninstall'; irm https://kpitan022.github.io/apps/install/ytdown.ps1 | iex
+```
+
 ## Cómo funciona
 
 - El código fuente de cada app permanece en repositorios **privados**.

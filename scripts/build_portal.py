@@ -236,13 +236,16 @@ def build_apps_payload(
             rel = releases.get(tag, {})
             platforms_out = []
             for plat in desktop_cfg.get("platforms", []):
+                plat_tag = plat.get("release_tag") or tag
+                plat_ver = plat.get("version") or desktop_cfg["version"]
+                plat_rel = releases.get(plat_tag, {})
                 asset_name = plat["asset"]
-                asset_meta = rel.get("assets", {}).get(asset_name, {})
+                asset_meta = plat_rel.get("assets", {}).get(asset_name, {})
                 size_bytes = asset_meta.get("size")
-                sha256 = rel.get("checksums", {}).get(asset_name)
+                sha256 = plat_rel.get("checksums", {}).get(asset_name)
                 download_url = (
                     asset_meta.get("download_url")
-                    or f"https://github.com/{owner}/{repo}/releases/download/{tag}/{asset_name}"
+                    or f"https://github.com/{owner}/{repo}/releases/download/{plat_tag}/{asset_name}"
                 )
                 platforms_out.append(
                     {
@@ -250,6 +253,8 @@ def build_apps_payload(
                         "label": plat.get("label", OS_META.get(plat["os"], {}).get("label", plat["os"])),
                         "format": plat["format"],
                         "asset": asset_name,
+                        "release_tag": plat_tag,
+                        "version": plat_ver,
                         "url": download_url,
                         "size_bytes": size_bytes,
                         "size_human": human_size(size_bytes),
@@ -265,12 +270,22 @@ def build_apps_payload(
                     "url": installer_url,
                     "command": f"curl -fsSL {installer_url} | bash",
                 }
+            windows_installer_out = None
+            if desktop_cfg.get("windows_installer"):
+                w_rel = str(desktop_cfg["windows_installer"]).lstrip("/")
+                w_url = f"{site['pages_url'].rstrip('/')}/{w_rel}"
+                windows_installer_out = {
+                    "path": w_rel,
+                    "url": w_url,
+                    "command": f"irm {w_url} | iex",
+                }
             desktop_out = {
                 "version": desktop_cfg["version"],
                 "release_tag": tag,
                 "release_url": rel.get("html_url") or f"https://github.com/{owner}/{repo}/releases/tag/{tag}",
                 "platforms": platforms_out,
                 "linux_installer": linux_installer_out,
+                "windows_installer": windows_installer_out,
             }
 
         apps_out.append(
@@ -392,18 +407,33 @@ def _render_app_card(app: dict[str, Any]) -> str:
                     f"</a>"
                 )
             cols.append(f'<div class="os-col"><div class="os-name">{esc(label)}</div>{"".join(links)}</div>')
+        installer_rows = []
+        linux_inst = d.get("linux_installer")
+        if linux_inst and linux_inst.get("command"):
+            inst_id = f"install-linux-{app['id']}"
+            installer_rows.append(
+                f'<div class="kv-row">'
+                f'<span class="kv-label">Linux</span>'
+                f'<code id="{esc(inst_id)}">{esc(linux_inst["command"])}</code>'
+                f'<button class="btn btn-ghost btn-sm" type="button" data-copy="{esc(inst_id)}">Copiar</button>'
+                f'</div>'
+            )
+        win_inst = d.get("windows_installer")
+        if win_inst and win_inst.get("command"):
+            inst_id = f"install-windows-{app['id']}"
+            installer_rows.append(
+                f'<div class="kv-row">'
+                f'<span class="kv-label">Windows</span>'
+                f'<code id="{esc(inst_id)}">{esc(win_inst["command"])}</code>'
+                f'<button class="btn btn-ghost btn-sm" type="button" data-copy="{esc(inst_id)}">Copiar</button>'
+                f'</div>'
+            )
         installer_html = ""
-        inst = d.get("linux_installer")
-        if inst and inst.get("command"):
-            inst_id = f"install-{app['id']}"
+        if installer_rows:
             installer_html = f"""
           <div class="kv" style="margin-top:12px">
-            <div class="muted small" style="font-size:0.78rem">Instalar / actualizar en Linux (terminal, sin sudo):</div>
-            <div class="kv-row">
-              <span class="kv-label">Linux</span>
-              <code id="{esc(inst_id)}">{esc(inst["command"])}</code>
-              <button class="btn btn-ghost btn-sm" type="button" data-copy="{esc(inst_id)}">Copiar</button>
-            </div>
+            <div class="muted small" style="font-size:0.78rem">Instalar / actualizar por terminal (sin admin / sudo):</div>
+            {"".join(installer_rows)}
           </div>"""
         desktop_html = f"""
         <div class="platform-block">
@@ -1038,8 +1068,12 @@ def main(argv: list[str] | None = None) -> int:
     for app in catalog.get("apps", []):
         if app.get("android") and app["android"].get("release_tag"):
             tags.add(app["android"]["release_tag"])
-        if app.get("desktop") and app["desktop"].get("release_tag"):
-            tags.add(app["desktop"]["release_tag"])
+        if app.get("desktop"):
+            if app["desktop"].get("release_tag"):
+                tags.add(app["desktop"]["release_tag"])
+            for plat in app["desktop"].get("platforms", []):
+                if plat.get("release_tag"):
+                    tags.add(plat["release_tag"])
 
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if args.releases_json:
