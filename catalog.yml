@@ -30,6 +30,7 @@ apps:
     desktop:
       release_tag: "yt-down-v2.0.0-rc.2"
       version: "2.0.0-rc.2"
+      linux_installer: "install/ytdown.sh"
       platforms:
         - os: "linux"
           label: "Linux"

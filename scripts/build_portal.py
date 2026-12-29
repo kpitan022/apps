@@ -256,11 +256,21 @@ def build_apps_payload(
                         "sha256": sha256,
                     }
                 )
+            linux_installer_out = None
+            if desktop_cfg.get("linux_installer"):
+                installer_rel = str(desktop_cfg["linux_installer"]).lstrip("/")
+                installer_url = f"{site['pages_url'].rstrip('/')}/{installer_rel}"
+                linux_installer_out = {
+                    "path": installer_rel,
+                    "url": installer_url,
+                    "command": f"curl -fsSL {installer_url} | bash",
+                }
             desktop_out = {
                 "version": desktop_cfg["version"],
                 "release_tag": tag,
                 "release_url": rel.get("html_url") or f"https://github.com/{owner}/{repo}/releases/tag/{tag}",
                 "platforms": platforms_out,
+                "linux_installer": linux_installer_out,
             }
 
         apps_out.append(
@@ -382,13 +392,26 @@ def _render_app_card(app: dict[str, Any]) -> str:
                     f"</a>"
                 )
             cols.append(f'<div class="os-col"><div class="os-name">{esc(label)}</div>{"".join(links)}</div>')
+        installer_html = ""
+        inst = d.get("linux_installer")
+        if inst and inst.get("command"):
+            inst_id = f"install-{app['id']}"
+            installer_html = f"""
+          <div class="kv" style="margin-top:12px">
+            <div class="muted small" style="font-size:0.78rem">Instalar / actualizar en Linux (terminal, sin sudo):</div>
+            <div class="kv-row">
+              <span class="kv-label">Linux</span>
+              <code id="{esc(inst_id)}">{esc(inst["command"])}</code>
+              <button class="btn btn-ghost btn-sm" type="button" data-copy="{esc(inst_id)}">Copiar</button>
+            </div>
+          </div>"""
         desktop_html = f"""
         <div class="platform-block">
           <div class="platform-header">
             <span class="platform-title">Escritorio</span>
             <span class="chip chip-amber">v{esc(d["version"])}</span>
           </div>
-          <div class="os-grid">{"".join(cols)}</div>
+          <div class="os-grid">{"".join(cols)}</div>{installer_html}
         </div>"""
     else:
         desktop_html = """
@@ -1045,6 +1068,14 @@ def main(argv: list[str] | None = None) -> int:
         for icon in icons_src.iterdir():
             if icon.is_file():
                 shutil.copy2(icon, icons_dst / icon.name)
+
+    install_src = args.catalog.parent / "install"
+    if install_src.is_dir():
+        install_dst = args.site_dir / "install"
+        install_dst.mkdir(parents=True, exist_ok=True)
+        for script_file in install_src.iterdir():
+            if script_file.is_file():
+                shutil.copy2(script_file, install_dst / script_file.name)
 
     (args.site_dir / ".nojekyll").write_text("", encoding="utf-8")
     (args.site_dir / "apps.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
