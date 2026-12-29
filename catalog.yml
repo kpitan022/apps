@@ -25,13 +25,13 @@ apps:
   - Búsqueda paginada y deep links
   - Android, Linux, Windows y macOS
   android:
-    release_tag: yt-down-v2.0.0-qa.7
-    version: 2.0.0-qa.7
+    release_tag: yt-down-v2.0.0-qa.8
+    version: 2.0.0-qa.8
     asset: YtDown-v2.0.0-android-arm64-v8a.apk
     arch: arm64-v8a
   desktop:
-    release_tag: yt-down-v2.0.0-qa.7
-    version: 2.0.0-qa.7
+    release_tag: yt-down-v2.0.0-qa.8
+    version: 2.0.0-qa.8
     linux_installer: install/ytdown.sh
     platforms:
     - os: linux
