@@ -28,6 +28,7 @@ on:
         options:
           - android
           - desktop
+          - all
       prerelease:
         description: "Marcar release como pre-release"
         required: false
@@ -129,16 +130,34 @@ jobs:
               if app.get("id") != app_id:
                   continue
               matched = True
-              if channel == "android":
+              if channel in ("android", "all"):
                   apks = [f for f in files if f.endswith(".apk")]
-                  if not apks:
+                  if apks:
+                      app["android"]["release_tag"] = target_tag
+                      app["android"]["version"] = version
+                      app["android"]["asset"] = apks[0]
+                  elif channel == "android":
                       raise SystemExit("No se encontró ningún archivo .apk en el release.")
-                  app["android"]["release_tag"] = target_tag
-                  app["android"]["version"] = version
-                  app["android"]["asset"] = apks[0]
-              elif channel == "desktop" and app.get("desktop"):
-                  app["desktop"]["release_tag"] = target_tag
-                  app["desktop"]["version"] = version
+              if channel in ("desktop", "all") and app.get("desktop"):
+                  desktop_suffixes = (
+                      "-linux-x86_64.AppImage",
+                      "-linux-x86_64.tar.gz",
+                      "-windows-x64.zip",
+                      "-macos.dmg",
+                      "-macos.zip",
+                  )
+                  has_desktop = any(f.endswith(desktop_suffixes) for f in files)
+                  if has_desktop:
+                      app["desktop"]["release_tag"] = target_tag
+                      app["desktop"]["version"] = version
+                      for plat in app["desktop"].get("platforms") or []:
+                          cur_asset = str(plat.get("asset") or "")
+                          for suf in desktop_suffixes:
+                              if cur_asset.endswith(suf):
+                                  match = next((f for f in files if f.endswith(suf)), None)
+                                  if match:
+                                      plat["asset"] = match
+                                  break
           if not matched:
               raise SystemExit(f"app_id '{app_id}' no encontrado en catalog.yml")
 

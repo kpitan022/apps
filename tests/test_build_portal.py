@@ -92,6 +92,7 @@ def test_build_portal_end_to_end(tmp_path: Path):
     )
     assert rc == 0
     assert (site_dir / ".nojekyll").is_file()
+    assert (site_dir / "install" / "ytdown.sh").is_file()
     assert (site_dir / "assets" / "icons" / "yt-down.png").is_file()
     assert (site_dir / "assets" / "icons" / "geoquiz-world.png").is_file()
     assert (site_dir / "assets" / "icons" / "kpitan-apps-icon.png").is_file()
@@ -101,8 +102,13 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert len(apps_data["apps"]) == 2
     assert apps_data["apps"][0]["android"]["sha256"] == "b" * 64
     assert len(apps_data["apps"][0]["desktop"]["platforms"]) == 5
+    assert (
+        apps_data["apps"][0]["desktop"]["linux_installer"]["command"]
+        == "curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash"
+    )
 
     html_text = (site_dir / "index.html").read_text(encoding="utf-8")
+    assert "https://kpitan022.github.io/apps/install/ytdown.sh" in html_text
     assert "YtDown" in html_text
     assert "GeoQuiz World" in html_text
     assert "fdroidrepos://kpitan022.github.io/apps/repo?fingerprint=" in html_text
@@ -129,4 +135,72 @@ def test_qr_svg_is_responsive_with_viewbox():
     assert "viewBox=" in open_tag
     assert 'width="' not in open_tag
     assert 'height="' not in open_tag
+
+
+def test_ytdown_linux_installer_script(tmp_path: Path):
+    import io
+    import os
+    import subprocess
+    import tarfile
+
+    script = ROOT / "install" / "ytdown.sh"
+    assert script.is_file()
+    assert os.access(script, os.X_OK)
+
+    subprocess.run(["bash", "-n", str(script)], check=True)
+    help_res = subprocess.run(
+        ["bash", "-s", "--", "--help"],
+        input=script.read_text(encoding="utf-8"),
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "https://kpitan022.github.io/apps/install/ytdown.sh" in help_res.stdout
+
+    tarball = tmp_path / "YtDown-v2.0.0-test-linux-x86_64.tar.gz"
+    with tarfile.open(tarball, "w:gz") as tf:
+        bin_bytes = b"#!/usr/bin/env bash\necho \"ytdown-ok:$*\"\n"
+        bin_info = tarfile.TarInfo(name="ytdown_bin")
+        bin_info.size = len(bin_bytes)
+        bin_info.mode = 0o755
+        tf.addfile(bin_info, io.BytesIO(bin_bytes))
+
+    home_dir = tmp_path / "home"
+    data_home = home_dir / ".local" / "share"
+    install_dir = tmp_path / "opt" / "ytdown"
+    bin_dir = tmp_path / "bin"
+    env = {
+        **os.environ,
+        "HOME": str(home_dir),
+        "XDG_DATA_HOME": str(data_home),
+        "YTDOWN_INSTALL_DIR": str(install_dir),
+        "YTDOWN_BIN_DIR": str(bin_dir),
+    }
+
+    subprocess.run(
+        [str(script), "--file", str(tarball), "--version", "v2.0.0-test"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert (install_dir / ".version").read_text(encoding="utf-8").strip() == "v2.0.0-test"
+    launcher = bin_dir / "ytdown"
+    assert launcher.is_file() and os.access(launcher, os.X_OK)
+    assert (
+        subprocess.run([str(launcher), "hi"], check=True, capture_output=True, text=True).stdout.strip()
+        == "ytdown-ok:hi"
+    )
+    subprocess.run(
+        [str(script), "--file", str(tarball), "--version", "v2.0.1-test"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert (install_dir / ".version").read_text(encoding="utf-8").strip() == "v2.0.1-test"
+
+    subprocess.run([str(script), "--uninstall"], check=True, env=env, capture_output=True, text=True)
+    assert not install_dir.exists()
+    assert not launcher.exists()
 

@@ -19,6 +19,19 @@ B9:94:E1:42:02:6D:0D:76:DB:43:1E:CB:1B:92:2F:2D:6B:AC:3D:17:E2:BF:55:1B:85:78:EC
 2. Abrí el portal https://kpitan022.github.io/apps/ y escaneá el QR o tocá **Abrir en F-Droid / Droid-ify**.
 3. Confirmá el fingerprint SHA-256 y las apps se actualizarán automáticamente.
 
+## Instalar YtDown en Linux (terminal, sin `sudo`)
+
+```bash
+# Instalar o actualizar a la última versión (lee apps.json, sin login ni rate-limit)
+curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash
+
+# Verificar versión instalada vs última disponible
+curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash -s -- --check
+
+# Desinstalar (preserva preferencias e historial)
+curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash -s -- --uninstall
+```
+
 ## Cómo funciona
 
 - El código fuente de cada app permanece en repositorios **privados**.
