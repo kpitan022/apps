@@ -507,7 +507,8 @@ def render_html(payload: dict[str, Any]) -> str:
       --text: #F8FAFC;
       --muted: #94A3B8;
       --indigo: #6366F1;
-      --indigo-hover: #818CF8;
+      --indigo-cta: #4F46E5;
+      --indigo-hover: #6366F1;
       --amber: #F59E0B;
       --ok: #10B981;
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
@@ -620,6 +621,7 @@ def render_html(payload: dict[str, Any]) -> str:
       font-size: 0.85rem;
       word-break: break-all;
       color: var(--text);
+      font-variant-numeric: tabular-nums;
     }}
     .qr-box {{
       background: #FFFFFF;
@@ -762,6 +764,7 @@ def render_html(payload: dict[str, Any]) -> str:
       color: var(--muted);
       font-size: 0.8rem;
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }}
     .chip {{
       font-size: 0.75rem;
@@ -788,17 +791,18 @@ def render_html(payload: dict[str, Any]) -> str:
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 9px 14px;
+      padding: 10px 16px;
+      min-height: 44px;
       border-radius: 10px;
       font-weight: 600;
       font-size: 0.88rem;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid transparent;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }}
     .btn-primary {{
-      background: var(--indigo);
+      background: var(--indigo-cta);
       color: #FFFFFF;
     }}
     .btn-primary:hover {{ background: var(--indigo-hover); }}
@@ -809,8 +813,9 @@ def render_html(payload: dict[str, Any]) -> str:
     }}
     .btn-ghost:hover {{ border-color: var(--indigo); }}
     .btn-sm {{
-      padding: 5px 10px;
-      font-size: 0.78rem;
+      padding: 7px 12px;
+      min-height: 38px;
+      font-size: 0.8125rem;
       border-radius: 8px;
     }}
     .clients-row {{
@@ -847,10 +852,8 @@ def render_html(payload: dict[str, Any]) -> str:
     }}
     .onboarding-box {{
       margin-top: 14px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }}
     .onboarding-title {{
       font-size: 0.86rem;
@@ -932,6 +935,12 @@ def render_html(payload: dict[str, Any]) -> str:
       gap: 6px;
     }}
     .footer a {{ color: var(--indigo-hover); text-decoration: none; }}
+    @media (prefers-reduced-motion: reduce) {{
+      *, *::before, *::after {{
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }}
+    }}
     @media (max-width: 720px) {{
       .fdroid-card {{
         grid-template-columns: 1fr;

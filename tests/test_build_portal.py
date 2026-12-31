@@ -111,9 +111,14 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert apps_data["apps"][0]["android"]["sha256"] == "b" * 64
     platforms = apps_data["apps"][0]["desktop"]["platforms"]
     assert len(platforms) == 6
+    win_zip_expected = next(
+        p
+        for p in catalog["apps"][0]["desktop"]["platforms"]
+        if p["os"] == "windows" and p["asset"].endswith(".zip")
+    )
     win_zip = next(p for p in platforms if p["os"] == "windows" and p["asset"].endswith(".zip"))
-    assert win_zip["release_tag"] == "yt-down-v2.0.0-qa.6"
-    assert "/download/yt-down-v2.0.0-qa.6/" in win_zip["url"]
+    assert win_zip["release_tag"] == win_zip_expected["release_tag"]
+    assert f"/download/{win_zip_expected['release_tag']}/" in win_zip["url"]
     assert (
         apps_data["apps"][0]["desktop"]["linux_installer"]["command"]
         == "curl -fsSL https://kpitan022.github.io/apps/install/ytdown.sh | bash"
@@ -142,6 +147,9 @@ def test_build_portal_end_to_end(tmp_path: Path):
     assert "Neo_Store_1.3.3_release.apk" in html_text
     assert "¿Primera vez? Instalá en 3 pasos" in html_text
     assert "Recomendada" in html_text
+    assert "#4F46E5" in html_text
+    assert "tabular-nums" in html_text
+    assert "prefers-reduced-motion" in html_text
 
 
 def test_qr_svg_is_responsive_with_viewbox():
